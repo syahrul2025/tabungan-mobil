@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Tabungan Mobil — Waroeng Oren</title>
+  <style>
+    :root{
+      --bg:#f3fbfa;
+      --card:#ffffff;
+      --muted:#6b7280;
+      --accent:#0f766e; /* hijau toska */
+      --accent-2:#1fb6a5;
+      --shadow: 0 8px 24px rgba(15,118,110,0.08);
+      --radius:12px;
+      --glass: rgba(255,255,255,0.6);
+    }
+    *{box-sizing:border-box}
+    body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial;margin:0;background:var(--bg);color:#072018}
+    .container{max-width:980px;margin:18px auto;padding:18px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    h1{font-size:1.2rem;margin:0}
+    .subtitle{color:var(--muted);font-size:0.85rem}
+
+    .card{background:var(--card);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow)}
+    form{display:block}
+    .form-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+    label{font-size:0.8rem;color:var(--muted);display:block;margin-bottom:6px}
+    input,select,button,textarea{font-family:inherit}
+    input,select,textarea{padding:10px;border:1px solid #e6eef0;border-radius:10px;width:100%;outline:none}
+    input:focus,select:focus,textarea:focus{box-shadow:0 4px 12px rgba(15,118,110,0.06);border-color:var(--accent-2)}
+    .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    button.primary{background:var(--accent);color:#fff;border:0;padding:10px 14px;border-radius:10px}
+    button.ghost{background:transparent;color:var(--accent);border:1px solid rgba(15,118,110,0.12);padding:8px 12px}
+    .small{font-size:0.85rem;color:var(--muted)}
+
+    .summary{display:flex;gap:12px;flex-wrap:wrap;margin-top:14px}
+    .summary .item{flex:1;min-width:150px;padding:10px;border-radius:10px;background:linear-gradient(180deg,#fff,#fbfffe);box-shadow:0 6px 18px rgba(12,15,20,0.03)}
+    .item .muted{font-size:0.8rem;color:var(--muted)}
+    .item .value{font-weight:600;margin-top:6px}
+
+    .controls{display:flex;gap:8px;align-items:center}
+    .dropdown{position:relative}
+    .dropdown-content{display:none;position:absolute;right:0;top:42px;background:var(--card);min-width:220px;border-radius:10px;box-shadow:0 8px 24px rgba(2,6,23,0.07);z-index:40;padding:6px}
+    .dropdown.show .dropdown-content{display:block}
+    .dropdown-content button{display:block;width:100%;text-align:left;background:none;border:0;padding:10px 12px;border-radius:8px;cursor:pointer}
+    .dropdown-content button:hover{background:#f2fdfb}
+
+    .filter-bar{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+    .filter-bar input[type="search"]{flex:1;min-width:160px}
+    table{width:100%;border-collapse:collapse;margin-top:12px;background:transparent}
+    th,td{padding:10px;text-align:left;border-bottom:1px solid #eef6f4;font-size:0.95rem}
+    th{color:var(--muted);font-weight:600}
+    td.right{text-align:right}
+    tr:hover td{background:#fbfffe}
+
+    .muted{color:var(--muted)}
+
+    /* popup laporan */
+    .popup{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,0.45);z-index:90}
+    .popup .popup-content{width:92%;max-width:560px;background:var(--card);padding:18px;border-radius:12px;box-shadow:0 20px 50px rgba(2,6,23,0.25)}
+    .popup .close{float:right;border:0;background:none;font-size:18px;cursor:pointer}
+
+    /* responsive */
+    @media (max-width:700px){
+      .form-row{flex-direction:column}
+      .summary{flex-direction:column}
+      th:first-child, td:first-child{display:none}
+    }
+  </style>
+
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#a8efe6">
+  <link rel="icon" href="icon-192.png" type="image/png">
+  <meta name="mobile-web-app-capable" content="yes">
+
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Tabungan Mobil</h1>
+        <div class="subtitle">Nabung Buat Beli Mobil • Waroeng Oren</div>
+      </div>
+
+      <div class="controls">
+	  
+	  <button id="btnExportJson" class="ghost" type="button">⬇️ Ekspor JSON</button>
+        <button id="btnExportCsv" class="ghost" type="button">⬇️ Ekspor CSV</button>
+        <button id="btnImport" class="ghost" type="button">📁 Impor</button>
+        <input type="file" id="fileInput" accept="application/json,.csv" style="display:none">
+		
+        <div class="dropdown" id="laporanDropdown">
+          <button id="btnLaporan" class="ghost" type="button">📊 LAPORAN ▾</button>
+          <div class="dropdown-content" aria-hidden="true">
+            <button data-laporan="bulan">📅 Laporan Per Bulan</button>
+            <button data-laporan="lengkap">📄 Laporan Lengkap</button>
+            <button data-laporan="ringkas">📊 Ringkasan Saldo/Transaksi</button>
+            <button data-laporan="pdf">🧾 Ekspor ke PDF</button>
+          </div>
+        </div>
+
+      
+      </div>
+    </header>
+
+    <section class="card" style="margin-top:14px">
+      <form id="formTx" autocomplete="off">
+        <label for="date">Tanggal</label>
+        <input type="date" id="date" required>
+
+        <div class="form-row">
+          <div style="flex:2">
+            <label for="desc">Keterangan</label>
+            <input id="desc" placeholder="Contoh: Setoran jajan" required>
+          </div>
+
+          <div style="flex:1">
+            <label for="type">Jenis</label>
+            <select id="type"><option value="credit">Setoran (+)</option><option value="debit">Tarik (-)</option></select>
+          </div>
+
+          <div style="flex:1">
+            <label for="amount">Jumlah (Rp)</label>
+            <input id="amount" type="number" min="0" placeholder="0" required>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button type="submit" class="primary">💾 Simpan</button>
+          <button type="button" id="btnClearForm" class="ghost">Bersihkan</button>
+          <button type="button" id="btnClearAll" class="ghost">Hapus Semua</button>
+        </div>
+      </form>
+
+      <div class="summary">
+        <div class="item"><div class="muted">Saldo Awal</div><div class="value" id="saldoAwal">Rp 0</div></div>
+        <div class="item"><div class="muted">Total Setoran</div><div class="value" id="totalCredit">Rp 0</div></div>
+        <div class="item"><div class="muted">Total Tarikan</div><div class="value" id="totalDebit">Rp 0</div></div>
+        <div class="item"><div class="muted">Saldo Sekarang</div><div class="value" id="saldoNow">Rp 0</div></div>
+      </div>
+
+      <div class="filter-bar">
+        <input type="search" id="q" placeholder="🔎 Cari keterangan..." />
+        <input type="month" id="filterMonth">
+        <select id="filterType"><option value="all">Semua</option><option value="credit">Setoran</option><option value="debit">Tarik</option></select>
+        <input type="number" id="minAmount" placeholder="Min Rp" style="width:120px">
+        <input type="number" id="maxAmount" placeholder="Max Rp" style="width:120px">
+        <button id="btnResetFilter" class="ghost" type="button">Reset</button>
+      </div>
+
+      <div style="overflow:auto;margin-top:10px">
+        <table>
+          <thead>
+            <tr><th>Tanggal</th><th>Keterangan</th><th>Jenis</th><th class="right">Jumlah</th><th class="right">Saldo</th><th></th></tr>
+          </thead>
+          <tbody id="txBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer style="margin-top:12px;text-align:center" class="small muted">Dibuat Oleh ♥ — Admin WaroengOren: <code></code></footer>
+  </div>
+
+  <!-- Popup laporan -->
+  <div class="popup" id="popupLaporan">
+    <div class="popup-content">
+      <button class="close" id="closePopup">×</button>
+      <h3 id="judulLaporan">Laporan</h3>
+      <div id="isiLaporan" class="small"></div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY='buku_tabungan_data';
+
+    // state
+    let data={saldoAwal:0,tx:[]};
+
+    // elements
+    const form=document.getElementById('formTx');
+    const txBody=document.getElementById('txBody');
+    const dateEl=document.getElementById('date');
+    const descEl=document.getElementById('desc');
+    const typeEl=document.getElementById('type');
+    const amountEl=document.getElementById('amount');
+    const saldoAwalEl=document.getElementById('saldoAwal');
+    const totalCreditEl=document.getElementById('totalCredit');
+    const totalDebitEl=document.getElementById('totalDebit');
+    const saldoNowEl=document.getElementById('saldoNow');
+
+    const qInput=document.getElementById('q');
+    const filterMonth=document.getElementById('filterMonth');
+    const filterType=document.getElementById('filterType');
+    const minAmount=document.getElementById('minAmount');
+    const maxAmount=document.getElementById('maxAmount');
+    const btnResetFilter=document.getElementById('btnResetFilter');
+
+    const laporanDropdown=document.getElementById('laporanDropdown');
+    const popup=document.getElementById('popupLaporan');
+    const isiLaporan=document.getElementById('isiLaporan');
+    const judulLaporan=document.getElementById('judulLaporan');
+
+    const btnExportJson=document.getElementById('btnExportJson');
+    const btnExportCsv=document.getElementById('btnExportCsv');
+    const btnImport=document.getElementById('btnImport');
+    const fileInput=document.getElementById('fileInput');
+
+    // helpers
+    function formatCurrency(n){
+      const neg = n < 0; n = Math.abs(n);
+      const s = typeof n === 'number' ? n : Number(n||0);
+      return (neg?'- ':'') + 'Rp ' + s.toLocaleString('id-ID');
+    }
+    function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+    function load(){ const raw = localStorage.getItem(STORAGE_KEY); if(raw){ try{ data = JSON.parse(raw); if(!data.tx) data.tx = []; }catch(e){ data = {saldoAwal:0,tx:[]}; } } }
+
+    // rendering with filters
+    function render(){
+      // apply filters
+      const q = (qInput.value||'').trim().toLowerCase();
+      const m = filterMonth.value; // yyyy-mm
+      const t = filterType.value;
+      const minA = minAmount.value ? +minAmount.value : null;
+      const maxA = maxAmount.value ? +maxAmount.value : null;
+
+      // sort by date asc
+      const rows = data.tx.slice().sort((a,b)=> new Date(a.date) - new Date(b.date)).filter(r=>{
+        if(q && !(r.desc||'').toLowerCase().includes(q)) return false;
+        if(m && !(r.date && r.date.startsWith(m))) return false;
+        if(t && t!=='all' && r.type !== t) return false;
+        if(minA !== null && +r.amount < minA) return false;
+        if(maxA !== null && +r.amount > maxA) return false;
+        return true;
+      });
+
+      // calculate running balance
+      let running = Number(data.saldoAwal)||0;
+      let html = '';
+      let totalCredit = 0, totalDebit = 0;
+      rows.forEach((r, idx)=>{
+        if(r.type === 'credit'){ running += +r.amount; totalCredit += +r.amount; } else { running -= +r.amount; totalDebit += +r.amount; }
+        html += `<tr><td>${r.date||''}</td><td>${escapeHtml(r.desc||'')}</td><td>${r.type==='credit'?'Setoran':'Tarik'}</td><td class="right">${formatCurrency(r.amount)}</td><td class="right">${formatCurrency(running)}</td><td><button class="ghost" onclick="editTx('${r.id}')">✏️</button> <button class="ghost" onclick="deleteTx('${r.id}')">🗑</button></td></tr>`;
+      });
+
+      txBody.innerHTML = html || '<tr><td colspan="6" class="muted">Belum ada transaksi.</td></tr>';
+
+      // calculate totals using all data (not filtered) for summary
+      const allCredit = data.tx.reduce((s,x)=> s + (x.type==='credit'? +x.amount : 0), 0);
+      const allDebit = data.tx.reduce((s,x)=> s + (x.type==='debit'? +x.amount : 0), 0);
+      saldoAwalEl.textContent = formatCurrency(Number(data.saldoAwal)||0);
+      totalCreditEl.textContent = formatCurrency(allCredit);
+      totalDebitEl.textContent = formatCurrency(allDebit);
+      saldoNowEl.textContent = formatCurrency((Number(data.saldoAwal)||0) + allCredit - allDebit);
+
+      save();
+    }
+
+    function escapeHtml(text){ return String(text).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"})[m]); }
+
+    // add transaction
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const date = dateEl.value;
+      const desc = descEl.value.trim();
+      const type = typeEl.value;
+      const amount = +amountEl.value;
+      if(!date || !desc || !amount) return alert('Lengkapi semua kolom!');
+      const tx = { id: 'tx_' + Date.now() + '_' + Math.random().toString(36).slice(2,7), date, desc, type, amount };
+      data.tx.push(tx);
+      form.reset();
+      // set date to today for convenience
+      dateEl.value = new Date().toISOString().slice(0,10);
+      render();
+    });
+
+    // edit & delete global
+    window.editTx = id => {
+      const tx = data.tx.find(x=>x.id===id); if(!tx) return alert('Transaksi tidak ditemukan');
+      const newDesc = prompt('Edit keterangan', tx.desc); if(newDesc===null) return;
+      const newAmount = prompt('Edit jumlah (angka saja)', tx.amount); if(newAmount===null) return;
+      const newType = prompt('Edit jenis (credit/debit)', tx.type); if(newType===null) return;
+      tx.desc = newDesc.trim(); tx.amount = Math.abs(Number(newAmount)||0); tx.type = (newType==='debit'?'debit':'credit');
+      render();
+    };
+    window.deleteTx = id => { if(confirm('Yakin ingin menghapus transaksi ini?')){ data.tx = data.tx.filter(x=>x.id!==id); render(); } };
+
+    // clear controls
+    document.getElementById('btnClearForm').addEventListener('click', ()=> form.reset());
+    document.getElementById('btnClearAll').addEventListener('click', ()=>{ if(confirm('Hapus semua data?')){ data.tx=[]; render(); } });
+
+    // filters
+    [qInput, filterMonth, filterType, minAmount, maxAmount].forEach(el=> el.addEventListener('input', render));
+    btnResetFilter.addEventListener('click', ()=>{ qInput.value=''; filterMonth.value=''; filterType.value='all'; minAmount.value=''; maxAmount.value=''; render(); });
+
+    // laporan dropdown & popup
+    document.getElementById('btnLaporan').addEventListener('click', ()=> laporanDropdown.classList.toggle('show'));
+    document.addEventListener('click', e=>{ if(!laporanDropdown.contains(e.target)) laporanDropdown.classList.remove('show'); });
+    document.querySelectorAll('[data-laporan]').forEach(btn=>btn.addEventListener('click', e=>{
+      const type = e.target.dataset.laporan;
+      let konten = '', judul = '';
+      if(type==='bulan'){ judul='Laporan Per Bulan'; konten = laporanPerBulan(); }
+      if(type==='lengkap'){ judul='Laporan Lengkap'; konten = laporanLengkap(); }
+      if(type==='ringkas'){ judul='Ringkasan Saldo/Transaksi'; konten = laporanRingkas(); }
+      if(type==='pdf'){ alert('Fitur ekspor PDF akan ditambahkan.'); return; }
+      judulLaporan.textContent = judul;
+      isiLaporan.innerHTML = konten;
+      popup.style.display = 'flex';
+      laporanDropdown.classList.remove('show');
+    }));
+    document.getElementById('closePopup').addEventListener('click', ()=> popup.style.display='none');
+
+    function laporanPerBulan(){ const map = {}; data.tx.forEach(t=>{ const m = t.date?.slice(0,7)||'Tanpa Tanggal'; if(!map[m]) map[m] = {credit:0,debit:0}; if(t.type==='credit') map[m].credit += +t.amount; else map[m].debit += +t.amount; }); let html = '<table><tr><th>Bulan</th><th>Setoran</th><th>Tarikan</th><th>Selisih</th></tr>'; for(const m in map){ const s = map[m]; html += `<tr><td>${m}</td><td>${formatCurrency(s.credit)}</td><td>${formatCurrency(s.debit)}</td><td>${formatCurrency(s.credit - s.debit)}</td></tr>`; } html += '</table>'; return html; }
+    function laporanLengkap(){ let html = '<table><tr><th>Tanggal</th><th>Keterangan</th><th>Jenis</th><th>Jumlah</th></tr>'; data.tx.forEach(t=>{ html += `<tr><td>${t.date}</td><td>${escapeHtml(t.desc)}</td><td>${t.type}</td><td>${formatCurrency(t.amount)}</td></tr>`; }); html += '</table>'; return html; }
+    function laporanRingkas(){ const credit = data.tx.reduce((a,b)=>a+(b.type==='credit'?+b.amount:0),0); const debit = data.tx.reduce((a,b)=>a+(b.type==='debit'?+b.amount:0),0); const saldo = (Number(data.saldoAwal)||0)+credit-debit; return `<p>Total Setoran: <strong>${formatCurrency(credit)}</strong><br>Total Tarikan: <strong>${formatCurrency(debit)}</strong><br>Saldo Akhir: <strong>${formatCurrency(saldo)}</strong></p>`; }
+
+    // export JSON
+    btnExportJson.addEventListener('click', ()=>{
+      const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'buku_tabungan_' + new Date().toISOString().slice(0,10) + '.json'; a.click(); URL.revokeObjectURL(a.href);
+    });
+
+    // export CSV
+    btnExportCsv.addEventListener('click', ()=>{
+      const rows = [['id','date','desc','type','amount']];
+      data.tx.forEach(t => rows.push([t.id, t.date, t.desc.replace(/"/g,'""'), t.type, t.amount]));
+      const csv = rows.map(r => r.map(c => '"'+String(c||'')+'"').join(',')).join('\n');
+      const blob = new Blob([csv], {type:'text/csv'});
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'buku_tabungan_' + new Date().toISOString().slice(0,10) + '.csv'; a.click(); URL.revokeObjectURL(a.href);
+    });
+
+    // import (JSON or CSV). For JSON: ask replace or merge. For CSV: simple merge.
+    btnImport.addEventListener('click', ()=> fileInput.click());
+    fileInput.addEventListener('change', async (ev)=>{
+      const f = ev.target.files[0]; if(!f) return;
+      const txt = await f.text();
+      try{
+        if(f.name.toLowerCase().endsWith('.csv')){
+          const parsed = parseCsv(txt);
+          // parsed is array of rows with header: id,date,desc,type,amount
+          parsed.forEach(r => { const t = { id: r.id || ('tx_' + Date.now() + '_' + Math.random().toString(36).slice(2,7)), date: r.date, desc: r.desc, type: r.type, amount: +r.amount || 0 }; data.tx.push(t); });
+          alert('CSV berhasil diimpor (digabung).');
+        } else {
+          const parsed = JSON.parse(txt);
+          if(parsed && parsed.tx){
+            if(confirm('Gantikan data yang ada? OK = Gantikan, Cancel = Gabungkan')){
+              data = parsed;
+            } else {
+              parsed.tx.forEach(t => { t.id = t.id || ('tx_' + Date.now() + '_' + Math.random().toString(36).slice(2,7)); data.tx.push(t); });
+              if(parsed.saldoAwal && !data.saldoAwal) data.saldoAwal = parsed.saldoAwal;
+            }
+            alert('Impor JSON berhasil.');
+          } else {
+            throw new Error('Format JSON tidak cocok (cari field "tx").');
+          }
+        }
+      }catch(err){ console.error(err); alert('Gagal impor: ' + err.message); }
+      fileInput.value = null; render();
+    });
+
+    function parseCsv(txt){
+      const lines = txt.split(/\r?\n/).filter(l=>l.trim());
+      const header = lines.shift().split(',').map(h=>h.replace(/^"|"$/g,'').trim());
+      return lines.map(l=>{
+        const cols = l.match(/("[^"]*"|[^,]+)/g) || [];
+        const obj = {};
+        header.forEach((h,i)=> obj[h] = (cols[i]||'').replace(/^"|"$/g,'').replace(/""/g,'"'));
+        return obj;
+      });
+    }
+
+    // init
+    load();
+    // default date to today
+    dateEl.value = new Date().toISOString().slice(0,10);
+    render();
+  </script>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function() {
+        navigator.serviceWorker.register('service-worker.js').then(function(reg) {
+          // console.log('Service worker registered.', reg);
+        }).catch(function(err) {
+          console.warn('ServiceWorker registration failed: ', err);
+        });
+      });
+    }
+  </script>
+
+</body>
+</html>
